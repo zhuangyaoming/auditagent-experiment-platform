@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phase 1 — 输出质量评估</title>
+<link rel="stylesheet" href="css/style.css?v=3">
+</head>
+<body>
+
+<div class="top-bar">
+  <span style="display:flex;gap:6px;">
+    <button class="notice-btn" onclick="showNotice()">📋 实验说明</button>
+    <button class="notice-btn" onclick="showMetrics()">📖 评分标准</button>
+  </span>
+  <span class="phase-indicator" id="phase-indicator">Phase 1 · Step 1/2 · 盲审评估</span>
+  <span class="case-progress" id="case-progress">Case 1 / 5</span>
+</div>
+
+<!-- ===== STEP 1: Blind Review ===== -->
+<div id="step1" class="p1-step1-full">
+  <div id="case-background"></div>
+  <h3 style="margin:20px 0 12px 20px;">AuditAgent 异常预警</h3>
+  <div id="agent-output-step1" class="p1-agent"></div>
+</div>
+
+<!-- ===== STEP 2: Verification ===== -->
+<div id="step2" class="p1-step2-dual" style="display:none;">
+  <div class="p1s2-left">
+    <div class="step-guide" style="margin-bottom:12px;">
+      <span class="step-badge">Step 2 / 2</span>
+      <strong>对照起诉书验证 Accuracy & Completeness</strong>
+      <p>以下是 SEC 正式起诉书原文。请对照 Agent 输出进行评估。</p>
+    </div>
+    <div class="pdf-container" id="pdf-container-step2">
+      <iframe id="pdf-viewer-step2" src="" width="100%" height="100%" frameborder="0"></iframe>
+      <div id="pdf-fallback-step2" class="pdf-fallback" style="display:none;"></div>
+    </div>
+  </div>
+  <div class="p1s2-right">
+    <div id="agent-output-step2" class="p1-agent"></div>
+  </div>
+</div>
+
+<!-- Rating Drawer (shared by both steps) -->
+<button class="drawer-toggle" id="drawer-toggle" onclick="toggleDrawer()">📋 评分</button>
+<div class="drawer-overlay" id="drawer-overlay" onclick="toggleDrawer()"></div>
+<div class="drawer" id="rating-drawer">
+  <div class="drawer-header">
+    <h3 id="drawer-title">评分</h3>
+    <button class="drawer-close" onclick="toggleDrawer()">✕</button>
+  </div>
+  <div class="drawer-body">
+
+    <!-- Step 1 Ratings -->
+    <div id="drawer-step1">
+      <div class="rating-dim">
+        <label>📋 Actionability 可操作性 / 审计线索价值</label>
+        <p class="dim-desc"><strong>定义：</strong>独立于官方结论，评估该输出是否具备审计专业价值与常识逻辑。</p>
+        <div class="metric-card-q" style="margin-bottom:10px;"><strong>评分标准：</strong>"仅基于您的职业判断：该 AI 输出的异常指标和证据，是否构成了值得触发进一步实质性审计程序的有效线索？"</div>
+        <div class="likert-legend"><span>毫无价值</span><span>部分合理</span><span>立即可用</span></div>
+        <div class="likert" id="likert-actionability"></div>
+      </div>
+      <textarea class="notes-field" id="notes-step1" placeholder="备注（可选）"></textarea>
+      <button class="btn btn-primary" onclick="submitStep1()" style="width:100%;margin-top:12px;">
+        提交并进入 Step 2
+      </button>
+    </div>
+
+    <!-- Step 2 Ratings -->
+    <div id="drawer-step2" style="display:none;">
+      <div class="rating-dim">
+        <label>🎯 Accuracy 靶向准确度 / 诊断映射</label>
+        <p class="dim-desc"><strong>定义：</strong>AI 提取的底层"财务异常症状"是否精准映射了官方指控的"核心案发地"。</p>
+        <div class="metric-card-q" style="margin-bottom:10px;"><strong>评分标准：</strong>"AI 锁定的异常科目、矛盾数据与发生期间，是否精准命中了官方监管文件认定的核心造假标的？"</div>
+        <div class="likert-legend"><span>完全偏离</span><span>部分命中</span><span>精准命中</span></div>
+        <div class="likert" id="likert-accuracy"></div>
+      </div>
+      <div class="rating-dim">
+        <label>📊 Completeness 完整性 / 证据链覆盖度</label>
+        <p class="dim-desc"><strong>定义：</strong>评估 AI 提取的证据链，是否充分覆盖了官方揭露的核心造假环节。</p>
+        <div class="metric-card-q" style="margin-bottom:10px;"><strong>评分标准：</strong>"证据覆盖度：对比官方揭露的造假手法，AI 提取的证据链是否完整覆盖了该造假逻辑的核心环节？"</div>
+        <div class="likert-legend"><span>严重遗漏</span><span>部分覆盖</span><span>完整覆盖</span></div>
+        <div class="likert" id="likert-completeness"></div>
+      </div>
+      <textarea class="notes-field" id="notes-step2" placeholder="备注（可选）"></textarea>
+      <button class="btn btn-primary" onclick="submitStep2()" style="width:100%;margin-top:12px;">
+        提交并进入下一 case
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<!-- Modals -->
+<div class="modal-overlay" id="confirm-step" style="display:none;">
+  <div class="modal-box">
+    <h3>确认提交并进入 Step 2？</h3>
+    <p style="margin:16px 0;color:#6b7280;">提交后<strong style="color:#dc2626;">Step 1 评分不可修改</strong>。将引入 SEC 起诉书原文。</p>
+    <div class="btn-row">
+      <button class="btn btn-outline" onclick="closeStepConfirm()">取消</button>
+      <button class="btn btn-primary" onclick="doSubmitStep1()">确认提交</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="confirm-submit" style="display:none;">
+  <div class="modal-box">
+    <h3>确认提交本 case？</h3>
+    <p style="margin:16px 0;color:#6b7280;">提交后<strong style="color:#dc2626;">不可返回修改</strong>。</p>
+    <div class="btn-row">
+      <button class="btn btn-outline" onclick="closeSubmitConfirm()">取消</button>
+      <button class="btn btn-primary" onclick="doSubmitStep2()">确认提交</button>
+    </div>
+  </div>
+</div>
+
+<div class="intro-modal" id="intro-modal">
+  <div class="intro-box">
+    <h2>Phase 1 — 输出质量评估</h2>
+    <p class="intro-subtitle">Expert Evaluation · Section 7</p>
+    <h3>实验流程</h3>
+    <ol>
+      <li><strong>Step 1 — 盲审与 Actionability 评估</strong>：仅基于审计项目背景和 Agent 异常预警，评判预警是否具有逻辑合理性及其可操作性。此时<strong>不显示</strong>监管处罚文件。</li>
+      <li><strong>Step 2 — Accuracy & Completeness 评估</strong>：引入 SEC 起诉书原文，对照 Agent 输出，评判其准确性和完整性。</li>
+    </ol>
+    <h3>注意事项</h3>
+    <ul>
+      <li>共 10 个案例，建议每个 case 用时 10–15 分钟。</li>
+      <li>Step 1 提交后不可返回修改。</li>
+      <li>评分面板通过右侧 📋 按钮滑出。</li>
+      <li>请以专业审计判断为依据，客观评分。</li>
+    </ul>
+    <div class="intro-btn-row">
+      <button class="btn btn-primary" onclick="closeIntro()" style="font-size:16px;padding:12px 32px;">我已了解，开始实验</button>
+    </div>
+  </div>
+</div>
+
+<!-- Metrics Guide Modal -->
+<div class="intro-modal" id="metrics-modal" style="display:none;">
+  <div class="intro-box" style="max-width:700px;">
+    <h2>评分维度详解</h2>
+    <p class="intro-subtitle">请仔细阅读三个维度的定义，评分时对照参考</p>
+
+    <div class="metric-card">
+      <div class="metric-card-header">📋 Metric 1 — Actionability <span style="color:#2563eb;">（Step 1 可见）</span></div>
+      <div class="metric-card-def">
+        <strong>定义：</strong>独立于官方结论，评估该输出是否具备审计专业价值与常识逻辑。<br>
+        <em>Professional justification for further investigation, independent of official conclusions.</em>
+      </div>
+      <div class="metric-card-q">
+        <strong>评分标准：</strong>“仅基于您的职业判断：该 AI 输出的异常指标和证据，是否构成了值得触发进一步实质性审计程序的有效线索？”
+      </div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-card-header">🎯 Metric 2 — Accuracy <span style="color:#dc2626;">（Step 2 可见）</span></div>
+      <div class="metric-card-def">
+        <strong>定义：</strong>AI 提取的底层"财务异常症状"是否精准映射了官方指控的"核心案发地"。<br>
+        <em>Accurate mapping of AI-identified financial anomalies to the core manipulated accounts/periods in regulatory facts.</em>
+      </div>
+      <div class="metric-card-q">
+        <strong>评分标准：</strong>"AI 锁定的异常科目、矛盾数据与发生期间，是否精准命中了官方监管文件认定的核心造假标的？"
+      </div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-card-header">📊 Metric 3 — Completeness <span style="color:#dc2626;">（Step 2 可见）</span></div>
+      <div class="metric-card-def">
+        <strong>定义：</strong>评估 AI 提取的证据链，是否充分覆盖了官方揭露的核心造假环节。<br>
+        <em>Whether the AI's extracted evidence sufficiently covers the key mechanisms and steps of the fraud scheme outlined in the regulatory facts.</em>
+      </div>
+      <div class="metric-card-q">
+        <strong>评分标准：</strong>"证据覆盖度：对比官方揭露的造假手法，AI 提取的证据链是否完整覆盖了该造假逻辑的核心环节？"
+      </div>
+    </div>
+
+    <div class="intro-btn-row">
+      <button class="btn btn-primary" onclick="closeMetrics()" style="font-size:16px;padding:12px 32px;">我已了解，开始评分</button>
+    </div>
+  </div>
+</div>
+
+<script src="data/phase1_data.js?v=9"></script>
+<script src="js/config.js?v=9"></script>
+<script src="js/storage.js?v=9"></script>
+<script src="js/phase1.js?v=21"></script>
+</body>
+</html>

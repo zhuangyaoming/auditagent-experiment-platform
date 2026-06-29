@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>实验员监控面板</title>
+<link rel="stylesheet" href="css/style.css?v=3">
+<style>
+  .stat-box { background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--radius); padding:16px; text-align:center; }
+  .stat-box .value { font-size:32px; font-weight:700; color:var(--accent); }
+  .stat-box .label { font-size:13px; color:var(--text-secondary); margin-top:4px; }
+  .stats-row { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:20px; }
+  .data-table { width:100%; border-collapse:collapse; font-size:13px; margin-top:12px; }
+  .data-table th, .data-table td { border:1px solid var(--border); padding:8px 10px; text-align:left; }
+  .data-table th { background:#f1f5f9; font-weight:600; position:sticky; top:0; }
+  .score-1 { color:var(--danger); font-weight:700; }
+  .score-5 { color:var(--success); font-weight:700; }
+  .tab-nav { display:flex; gap:0; margin-bottom:0; }
+  .tab-nav button { padding:10px 20px; border:none; background:none; font-size:14px; font-weight:500;
+    color:var(--text-secondary); cursor:pointer; border-bottom:3px solid transparent; }
+  .tab-nav button.active { color:var(--accent); border-bottom-color:var(--accent); }
+  .panel-content { display:none; padding:20px; background:var(--surface); border:1px solid var(--border);
+    border-radius:0 0 var(--radius) var(--radius); }
+  .panel-content.active { display:block; }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <span class="phase-indicator">📊 实验员监控面板</span>
+  <span id="current-time" style="font-family:var(--mono); font-size:14px;"></span>
+  <span>
+    <button class="btn btn-outline" onclick="refreshData()" style="font-size:13px;">🔄 刷新</button>
+    <button class="btn btn-primary" onclick="Storage.exportAll()" style="font-size:13px; margin-left:8px;">📥 导出全部数据</button>
+    <button class="btn" style="background:#dc2626; color:#fff; font-size:13px; margin-left:8px;"
+            onclick="resetAll()">⚠ 重置全部数据</button>
+  </span>
+</div>
+
+<div class="app-container" style="padding-top:20px;">
+
+  <!-- Stats Row -->
+  <div class="stats-row" id="stats-row">
+    <div class="stat-box"><div class="value" id="stat-phase">-</div><div class="label">当前阶段</div></div>
+    <div class="stat-box"><div class="value" id="stat-case">-</div><div class="label">当前 Case</div></div>
+    <div class="stat-box"><div class="value" id="stat-p1done">-</div><div class="label">Phase 1 完成数</div></div>
+    <div class="stat-box"><div class="value" id="stat-p2done">-</div><div class="label">Phase 2 完成数</div></div>
+  </div>
+
+  <!-- Tab Navigation -->
+  <div class="tab-nav">
+    <button class="active" data-panel="panel-phase1">Phase 1 评分数据</button>
+    <button data-panel="panel-phase2">Phase 2 分析数据</button>
+    <button data-panel="panel-timings">计时数据</button>
+    <button data-panel="panel-raw">原始数据</button>
+  </div>
+
+  <!-- Panel: Phase 1 Ratings -->
+  <div class="panel-content active" id="panel-phase1">
+    <h3>Phase 1 评分汇总</h3>
+    <div id="phase1-table"></div>
+  </div>
+
+  <!-- Panel: Phase 2 Findings -->
+  <div class="panel-content" id="panel-phase2">
+    <h3>Phase 2 发现汇总</h3>
+    <div id="phase2-table"></div>
+  </div>
+
+  <!-- Panel: Timings -->
+  <div class="panel-content" id="panel-timings">
+    <h3>各 Case 耗时统计</h3>
+    <div id="timings-table"></div>
+    <h3 style="margin-top:24px;">标签切换统计</h3>
+    <div id="tabswitches-table"></div>
+  </div>
+
+  <!-- Panel: Raw Data -->
+  <div class="panel-content" id="panel-raw">
+    <h3>完整原始数据</h3>
+    <pre id="raw-data" style="font-size:12px; max-height:500px; overflow:auto; background:#fafafa; padding:16px;"></pre>
+  </div>
+
+</div>
+
+<script src="js/config.js?v=4"></script>
+<script src="js/storage.js?v=4"></script>
+<script>
+// ---- Tab switching ----
+document.querySelectorAll('.tab-nav button').forEach(btn => {
+  btn.addEventListener('click', function () {
+    document.querySelectorAll('.tab-nav button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel-content').forEach(p => p.classList.remove('active'));
+    this.classList.add('active');
+    document.getElementById(this.dataset.panel).classList.add('active');
+  });
+});
+
+// ---- Clock ----
+function updateClock() {
+  document.getElementById('current-time').textContent = new Date().toLocaleTimeString('zh-CN');
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ---- Refresh ----
+function refreshData() {
+  const participant = Storage.load(CONFIG.storageKeys.participant, {});
+  const phase = Storage.load(CONFIG.storageKeys.currentPhase, 'N/A');
+  const caseIdx = Storage.load(CONFIG.storageKeys.currentCase, '-');
+  const p1Data = Storage.load(CONFIG.storageKeys.phase1Data, []);
+  const p2Data = Storage.load(CONFIG.storageKeys.phase2Data, []);
+  const p1Timings = Storage.load(CONFIG.storageKeys.phase1Timings, []);
+  const p2Timings = Storage.load(CONFIG.storageKeys.phase2Timings, []);
+  const tabSwitches = Storage.load(CONFIG.storageKeys.tabSwitches, []);
+
+  // Stats
+  document.getElementById('stat-phase').textContent = phase;
+  document.getElementById('stat-case').textContent = caseIdx;
+  document.getElementById('stat-p1done').textContent = p1Data.length;
+  document.getElementById('stat-p2done').textContent = p2Data.length;
+
+  // Phase 1 table
+  if (p1Data.length > 0) {
+    let html = '<table class="data-table"><thead><tr>' +
+      '<th>CaseId</th><th>Accuracy</th><th>Completeness</th><th>Actionability</th>' +
+      '<th>Avg</th><th>耗时</th><th>备注</th></tr></thead><tbody>';
+    p1Data.forEach(r => {
+      const avg = ((r.accuracy + r.completeness + r.actionability) / 3).toFixed(2);
+      const elapsed = r.elapsedSec ? `${Math.floor(r.elapsedSec / 60)}:${String(r.elapsedSec % 60).padStart(2, '0')}` : '-';
+      html += `<tr>
+        <td><strong>${r.caseId}</strong></td>
+        <td class="${r.accuracy <= 2 ? 'score-1' : r.accuracy >= 4 ? 'score-5' : ''}">${r.accuracy || '-'}</td>
+        <td class="${r.completeness <= 2 ? 'score-1' : r.completeness >= 4 ? 'score-5' : ''}">${r.completeness || '-'}</td>
+        <td class="${r.actionability <= 2 ? 'score-1' : r.actionability >= 4 ? 'score-5' : ''}">${r.actionability || '-'}</td>
+        <td><strong>${avg}</strong></td>
+        <td>${elapsed}</td>
+        <td style="max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"
+            title="${(r.notes || '').replace(/"/g, '&quot;')}">${r.notes || '-'}</td>
+      </tr>`;
+    });
+    html += '</tbody></table>';
+
+    // Summary row
+    const avgAcc = (p1Data.reduce((s, r) => s + (r.accuracy || 0), 0) / p1Data.length).toFixed(2);
+    const avgCom = (p1Data.reduce((s, r) => s + (r.completeness || 0), 0) / p1Data.length).toFixed(2);
+    const avgAct = (p1Data.reduce((s, r) => s + (r.actionability || 0), 0) / p1Data.length).toFixed(2);
+    html += `<tr style="font-weight:700; background:#f1f5f9;">
+      <td>均值</td><td>${avgAcc}</td><td>${avgCom}</td><td>${avgAct}</td><td>-</td><td>-</td><td>-</td></tr>`;
+
+    document.getElementById('phase1-table').innerHTML = html;
+  } else {
+    document.getElementById('phase1-table').innerHTML = '<p style="color:#6c757d;">尚无 Phase 1 数据</p>';
+  }
+
+  // Phase 2 table
+  if (p2Data.length > 0) {
+    let html = '<table class="data-table"><thead><tr>' +
+      '<th>CaseId</th><th>独立发现数</th><th>AI 新增数</th><th>修改数</th>' +
+      '<th>首新发现(s)</th></tr></thead><tbody>';
+    p2Data.forEach(r => {
+      html += `<tr>
+        <td><strong>${r.caseId}</strong></td>
+        <td>${r.nIndependent}</td>
+        <td>${r.nAI}</td>
+        <td>${r.modifications ? r.modifications.length : 0}</td>
+        <td>${r.firstAIFindingTime !== null ? r.firstAIFindingTime + 's' : '-'}</td>
+      </tr>`;
+    });
+    html += '</tbody></table>';
+    document.getElementById('phase2-table').innerHTML = html;
+  } else {
+    document.getElementById('phase2-table').innerHTML = '<p style="color:#6c757d;">尚无 Phase 2 数据</p>';
+  }
+
+  // Timings
+  if (p1Timings.length > 0 || p2Timings.length > 0) {
+    let html = '<p style="font-size:13px; margin-bottom:8px;">Phase 1:</p><ul>';
+    p1Timings.forEach(t => {
+      html += `<li>${t.caseId}: ${Math.floor(t.elapsedSec / 60)}m ${t.elapsedSec % 60}s</li>`;
+    });
+    html += '</ul>';
+    if (p2Timings.length > 0) {
+      html += '<p style="font-size:13px; margin:12px 0 8px;">Phase 2:</p><ul>';
+      p2Timings.forEach(t => {
+        html += `<li>${t.caseId}: firstAIFinding=${t.firstAIFindingTime}s</li>`;
+      });
+      html += '</ul>';
+    }
+    document.getElementById('timings-table').innerHTML = html;
+  } else {
+    document.getElementById('timings-table').innerHTML = '<p style="color:#6c757d;">无计时数据</p>';
+  }
+
+  // Tab switches
+  if (tabSwitches.length > 0) {
+    let html = '<table class="data-table"><thead><tr><th>CaseId</th><th>From</th><th>To</th><th>耗时(s)</th></tr></thead><tbody>';
+    tabSwitches.forEach(ts => {
+      html += `<tr><td>${ts.caseId}</td><td>${ts.from}</td><td>${ts.to}</td><td>${ts.elapsedSec}</td></tr>`;
+    });
+    html += '</tbody></table>';
+    document.getElementById('tabswitches-table').innerHTML = html;
+  } else {
+    document.getElementById('tabswitches-table').innerHTML = '<p style="color:#6c757d;">无标签切换数据</p>';
+  }
+
+  // Raw data
+  document.getElementById('raw-data').textContent = JSON.stringify({
+    participant,
+    phase,
+    phase1: p1Data,
+    phase2: p2Data,
+    timings: { phase1: p1Timings, phase2: p2Timings },
+    tabSwitches,
+  }, null, 2);
+}
+
+function resetAll() {
+  if (confirm('确定要清除所有实验数据吗？此操作不可撤销！')) {
+    Storage.clearAll();
+    refreshData();
+  }
+}
+
+// Auto-refresh every 10 seconds during active experiment
+refreshData();
+setInterval(refreshData, 10000);
+</script>
+</body>
+</html>

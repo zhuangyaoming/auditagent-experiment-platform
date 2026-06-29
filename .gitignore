@@ -1,0 +1,20 @@
+# Generated data (large files)
+data/phase1_data.js
+data/phase2_data.js
+data/pdfs/
+data/reports/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# User data (case files)
+user_data/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Node
+node_modules/
+test.html

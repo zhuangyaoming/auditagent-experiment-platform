@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AuditAgent 专家实验平台</title>
+<link rel="stylesheet" href="css/style.css?v=3">
+</head>
+<body>
+<div class="landing">
+  <h1>智能审计辅助系统 专家评估实验</h1>
+
+  <div class="form-group">
+    <label for="participant-id">姓名</label>
+    <input type="text" id="participant-id" placeholder="请输入您的姓名">
+  </div>
+
+  <div class="form-group">
+    <label for="experience">从业年限</label>
+    <input type="number" id="experience" min="3" max="40" placeholder="请输入从业年限">
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="startExperiment()" style="font-size:16px; padding:14px 40px;">
+      进入实验
+    </button>
+  </div>
+
+</div>
+
+<script src="data/phase1_data.js?v=4"></script>
+<script src="data/phase2_data.js?v=4"></script>
+<script src="js/config.js?v=4"></script>
+<script src="js/storage.js?v=4"></script>
+
+<script>
+if (typeof window.PHASE1_CASES === 'undefined') {
+  document.body.innerHTML = '<div class="landing"><h1>数据未加载</h1><p>请先运行 <code>python data/generate_data.py</code> 生成 case 数据。</p></div>';
+}
+
+function startExperiment() {
+  var pid = document.getElementById('participant-id').value;
+  var exp = document.getElementById('experience').value;
+  if (!pid || !exp) { alert('请填写所有字段'); return; }
+  if (!pid.trim()) { alert('请输入姓名'); return; }
+
+  Storage.save(CONFIG.storageKeys.participant, {
+    id: pid, experience: parseInt(exp),
+    startTime: new Date().toISOString()
+  });
+  Storage.remove('exp_phase1_intro_shown');
+  Storage.remove('exp_phase2_intro_shown');
+  Storage.remove('exp_metrics_shown');
+  Storage.remove('exp_casebg_shown');
+
+  // Use all CN+US cases, no filtering
+  Storage.save('exp_case_list_p2', window.PHASE2_CASES || {});
+
+  Storage.save(CONFIG.storageKeys.currentPhase, 'experiment');
+  Storage.save(CONFIG.storageKeys.currentCase, 0);
+  window.location.href = 'phase2.html';
+}
+</script>
+</body>
+</html>

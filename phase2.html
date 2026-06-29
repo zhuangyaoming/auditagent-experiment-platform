@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>审计实验平台</title>
+<link rel="stylesheet" href="css/style.css?v=3">
+<style>
+/* Stage 1 structured finding */
+.struct-finding { background:var(--surface); border:2px solid var(--border); border-radius:8px; padding:14px; margin-bottom:12px; }
+.struct-finding .sf-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+.struct-finding .sf-number { font-weight:700; font-size:15px; }
+.struct-finding input, .struct-finding textarea { width:100%; border:1px solid var(--border); border-radius:4px; padding:8px 10px; font-size:13px; font-family:var(--font); margin-bottom:6px; }
+.struct-finding textarea { min-height:50px; resize:vertical; }
+.struct-finding .sf-row { display:flex; gap:8px; }
+.struct-finding .sf-row input { flex:1; }
+
+/* Stage 2 — Accept/Reject */
+.risk-review-item { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:14px; margin-bottom:12px; }
+.risk-review-item .rr-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px; }
+.risk-review-item .rr-title { font-weight:700; font-size:15px; flex:1; }
+.risk-review-item .rr-evidence { font-size:13px; color:#000; margin:6px 0; padding-left:12px; border-left:3px solid #e5e7eb; }
+.rr-actions { display:flex; gap:8px; align-items:center; margin-top:8px; }
+.rr-btn { padding:6px 16px; border:2px solid var(--border); border-radius:6px; font-size:13px; font-weight:600; cursor:pointer; background:var(--surface); }
+.rr-btn.accept { border-color:#059669; color:#059669; }
+.rr-btn.accept.selected { background:#059669; color:#fff; }
+.rr-btn.reject { border-color:#dc2626; color:#dc2626; }
+.rr-btn.reject.selected { background:#dc2626; color:#fff; }
+.rr-reason { flex:1; margin-left:8px; }
+.rr-reason input { width:100%; border:1px solid var(--border); border-radius:4px; padding:6px 10px; font-size:13px; }
+
+/* Stage 2 — Merge table */
+.merge-table { width:100%; border-collapse:collapse; font-size:13px; margin-top:10px; }
+.merge-table th, .merge-table td { border:1px solid var(--border); padding:8px 10px; text-align:left; vertical-align:top; }
+.merge-table th { background:#f1f5f9; font-weight:600; }
+.merge-tag { display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:700; }
+.merge-tag.human { background:#dbeafe; color:#1e40af; }
+.merge-tag.ai { background:#ecfdf5; color:#059669; }
+.merge-tag.both { background:#fef3c7; color:#92400e; }
+
+/* Stage 2 tabs */
+.s2-tabs { display:flex; gap:0; border-bottom:2px solid var(--border); margin-bottom:16px; }
+.s2-tab { padding:8px 16px; border:none; background:none; font-size:13px; font-weight:600; color:var(--text-secondary); cursor:pointer; border-bottom:3px solid transparent; margin-bottom:-2px; }
+.s2-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+.s2-panel { display:none; }
+.s2-panel.active { display:block; }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <span style="display:flex;gap:6px;">
+    <button class="notice-btn" onclick="showNotice()">📋 实验说明</button>
+    <button class="notice-btn" onclick="showCaseBg()">📂 项目背景</button>
+  </span>
+  <span class="phase-indicator" id="phase-indicator">审计实验 — 独立分析</span>
+  <span style="flex:1;display:flex;align-items:center;justify-content:center;">
+    <span id="timer-display" class="timer">40:00</span>
+  </span>
+  <span class="case-progress" id="case-progress">Case 1 / 2</span>
+</div>
+
+<div class="phase2-layout">
+
+  <!-- LEFT: Report Cards -->
+  <div class="p2-left">
+    <h4 style="margin-bottom:12px;font-size:14px;color:#000;">📁 财务报告</h4>
+    <div id="report-display">加载中...</div>
+  </div>
+
+  <!-- RIGHT: Split -->
+  <div class="p2-right">
+
+    <!-- Top: Agent Output (blurred in Stage 1) -->
+    <div class="p2-top" id="p2-agent-zone">
+      <div class="p2-agent-blur" id="p2-agent-blur">
+        <div class="blur-overlay">
+          <span class="blur-icon">🔒</span>
+          <span class="blur-text">AI 分析报告将在<br>第二阶段解锁</span>
+        </div>
+      </div>
+      <div class="p2-agent-content" id="p2-agent-content"></div>
+    </div>
+
+    <!-- Bottom: Work Area -->
+    <div class="p2-bottom">
+
+      <!-- ===== STAGE 1: Independent Review ===== -->
+      <div id="stage1">
+        <h4 style="color:#1e3a8a;">🔍 阶段一：独立审查基线 (Independent Review)</h4>
+        <div style="background-color:#f8fafc; border-left:4px solid #3b82f6; padding:10px 14px; margin-bottom:16px; border-radius:4px;">
+          <p style="font-size:13px; color:#334155; margin:0; line-height:1.6;">
+            请基于左侧财务报告执行<strong>初步分析性复核程序</strong>，识别潜在的重大错报风险。<br>
+            <span style="color:#dc2626;">※ 记录要求：</span>每个红旗预警必须包含：<strong>风险定性描述 + 核心涉案科目 + 异常财务印记（简要证据）</strong>。
+          </p>
+        </div>
+
+        <div id="findings-container"></div>
+        <button class="btn btn-outline" onclick="addFinding()" style="margin-top:8px; border-style:dashed;">+ 记录风险线索</button>
+
+        <div style="margin-top:20px; padding-top:14px; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:13px; color:#475569;">当前已记录 <strong id="finding-count" style="color:#2563eb; font-size:15px;">0</strong> 个风险线索</span>
+          <button class="btn btn-primary" onclick="confirmStage1Done()">结束独立审查，获取 AI 报告</button>
+        </div>
+      </div>
+
+      <!-- ===== STAGE 2: AI-Augmented ===== -->
+      <div id="stage2" style="display:none;">
+        <h4>🤖 阶段二：人机协作增强</h4>
+
+        <!-- Step A: Accept/Reject AI risks -->
+       
+        <!-- Step A: Accept/Reject AI risks -->
+        <div class="s2-panel" id="s2-eval">
+          <div style="background-color:#fffbeb; border-left:4px solid #f59e0b; padding:10px 14px; margin-bottom:14px; border-radius:4px;">
+            <p style="font-size:13px; color:#92400e; margin:0; line-height:1.5;">
+              <strong>Step 1/3：风险仲裁</strong><br>
+              请审阅 AuditAgent 输出的风险及底层证据链，运用您的职业怀疑态度进行定性：若构成有效审计线索，请点击「Accept」；若属系统误判或正常业务波动，请点击「Reject」并简述驳回理由。
+            </p>
+          </div>
+          <div id="ai-review-list"></div>
+          <div style="display:flex; justify-content:flex-end; margin-top:16px; padding-top:10px; border-top:1px solid #e5e7eb;">
+            <button class="btn btn-primary" onclick="goStep('b')">完成仲裁，进入线索比对 →</button>
+          </div>
+        </div>
+        <!-- Step B: Merge -->
+        <!-- Step B: Merge -->
+        <div class="s2-panel" id="s2-merge" style="display:none;">
+          <div style="background-color:#f0fdf4; border-left:4px solid #10b981; padding:10px 14px; margin-bottom:14px; border-radius:4px;">
+            <p style="font-size:13px; color:#065f46; margin:0; line-height:1.5;">
+              <strong>Step 2/3：线索比对映射</strong><br>
+              请将您刚才「Accept」的 AI 风险与您的独立发现进行映射：若为您遗漏的风险，标记为「AI 增量覆盖」；若与您的独立发现指向同一造假逻辑，请关联对应的重合项。
+            </p>
+          </div>
+          <h5 style="margin-bottom:8px; color:#334155;">📋 您的基线发现（独立审查阶段锁定数据）</h5>
+          <div id="merge-human-table"></div>
+          
+          <h5 style="margin-top:20px; margin-bottom:8px; color:#334155;">🤖 有效 AI 风险映射</h5>
+          <div id="merge-ai-table"></div>
+          <div style="display:flex; justify-content:space-between; margin-top:16px; padding-top:10px; border-top:1px solid #e5e7eb;">
+            <button class="btn btn-outline" onclick="goStep('a')">← 返回风险仲裁</button>
+            <button class="btn btn-primary" onclick="goStep('c')">完成比对，进入下一步 →</button>
+          </div>
+        </div>
+
+        <!-- Step C: Extend -->
+        <!-- Step C: Extend -->
+        <div class="s2-panel" id="s2-extend" style="display:none;">
+          <div style="background-color:#f5f3ff; border-left:4px solid #8b5cf6; padding:10px 14px; margin-bottom:14px; border-radius:4px;">
+            <p style="font-size:13px; color:#5b21b6; margin:0; line-height:1.5;">
+              <strong>Step 3/3：深度拓展</strong><br>
+              在查阅 AI 提供的证据链后，是否触发了您对本案的进一步审计推演？请在此记录既不在您初始清单、也未被 AI 命中的深层隐藏风险（若无新发现可直接提交）。
+            </p>
+          </div>
+          <div id="extend-container"></div>
+          <button class="btn btn-outline" onclick="addExtend()" style="margin-top:8px; border-style:dashed; color:#6d28d9; border-color:#8b5cf6;">+ 记录二次启发线索</button>
+          <div style="display:flex; justify-content:space-between; margin-top:16px; padding-top:10px; border-top:1px solid #e5e7eb;">
+            <button class="btn btn-outline" onclick="goStep('b')">← 返回线索比对</button>
+            <button class="btn btn-primary" onclick="confirmFinish()" style="background-color:#059669; border:none;">完成协作，提交全案数据</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Modals: confirmations -->
+<div class="modal-overlay" id="confirm-stage1" style="display:none;">
+  <div class="modal-box">
+    <h3 style="color:#1e3a8a;">确认结束独立审查？</h3>
+    <p style="margin:16px 0; color:#334155; font-size:14px;">
+      提交后，系统将<strong style="color:#dc2626;">永久锁定您的基线数据（不可修改）</strong>，并为您解锁 AuditAgent 的智能分析报告。
+    </p>
+    <div class="btn-row">
+      <button class="btn btn-outline" onclick="closeConfirm('confirm-stage1')">继续补充</button>
+      <button class="btn btn-primary" onclick="doStage2()">确认锁定，进入协作阶段</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="confirm-finish" style="display:none;">
+  <div class="modal-box">
+    <h3 style="color:#059669;">确认提交本案全量数据？</h3>
+    <p style="margin:16px 0; color:#334155; font-size:14px;">
+      提交后将结束本案例的测试。感谢您的专业诊断！
+    </p>
+    <div class="btn-row">
+      <button class="btn btn-outline" onclick="closeConfirm('confirm-finish')">返回检查</button>
+      <button class="btn btn-primary" style="background-color:#059669; border:none;" onclick="doFinish()">确认提交</button>
+    </div>
+  </div>
+</div>
+
+<!-- Case Background Modal -->
+<div class="intro-modal" id="casebg-modal" style="display:none;">
+  <div class="intro-box" style="max-width:800px;"><h2>审计项目背景</h2>
+    <div id="casebg-content" style="font-size:14px;line-height:1.8;margin:16px 0;"></div>
+    <div class="intro-btn-row"><button class="btn btn-primary" onclick="closeCaseBg()" style="font-size:16px;padding:12px 32px;">我已了解，开始分析</button></div>
+  </div>
+</div>
+
+<!-- Intro Modal -->
+<div class="intro-modal" id="intro-modal">
+  <div class="intro-box">
+    <h2 style="margin-bottom: 10px;">智能审计辅助系统 专家评估实验</h2>
+    <p style="font-size: 14px; color: #000; font-weight: 500; margin-bottom: 20px;">
+      尊敬的专家，欢迎参与本次人机协同审计测试。本次实验旨在评估 AI 辅助工具在真实审计分析程序中的实际效能与互补价值。
+    </p>
+
+    <h3 style="border-left: 4px solid #1890ff; padding-left: 8px;">实验流程指南</h3>
+    <ol style="line-height: 1.8; font-size: 15px;">
+      <li style="margin-bottom: 12px;">
+        <strong>第一阶段：独立审查（最多 40 分钟）</strong><br>
+        <span style="color: #000;">请您在无 AI 辅助的情况下，独立对目标公司的公开财务报告进行初步分析性复核。请尽可能多地识别出潜在的<b>重大错报风险</b>。对于每一个识别出的疑点，请在系统内记录：<code>风险命名 + 核心涉案科目 + 简要异常证据</code>。当您认为已达到初步排查极限时，可主动结束本阶段。</span>
+      </li>
+      <li>
+        <strong>第二阶段：人机协作增强（弹性自定进度）</strong><br>
+        <span style="color: #000;">系统将为您展示 AuditAgent 自动生成的深度风险研判报告。请您执行以下操作：</span>
+        <ul style="margin-top: 6px; color: #000; list-style-type: disc;">
+          <li><strong>1. 风险仲裁</strong>：保持您的职业怀疑态度，基于 AI 提供的底层证据链，逐条裁定该风险提示是否构成有效的审计线索，或是无效的系统误判。</li>
+          <li><strong>2. 线索拓展</strong>：在查阅 AI 的分析视角后，若成功激发了您全新的审计灵感，请随时将新发现的风险点补充记录至清单中。</li>
+        </ul>
+      </li>
+    </ol>
+
+    <div class="metric-card" style="margin:24px 0; background-color: #f6ffed; border: 1px solid #b7eb8f; padding: 12px 16px; border-radius: 4px;">
+      <div class="metric-card-header" style="color: #1890ff; font-weight: bold; margin-bottom: 6px;">💡 评估原则提示</div>
+      <div class="metric-card-def" style="font-size:14px; color: #333;">
+        受限于仅能获取公开披露数据，您在本实验中无需获取绝对的实质性审计证据。请重点关注各科目间的异常勾稽关系、跨期突变及商业合理性缺失，识别出足以触发进一步核查程序的“红旗预警”即可。
+      </div>
+    </div>
+
+    <div class="intro-btn-row" style="text-align: center; margin-top: 20px;">
+      <button class="btn btn-primary" onclick="closeIntro()" style="font-size:16px; padding:12px 32px; background-color: #1890ff; color: white; border: none; border-radius: 4px; cursor: pointer;">
+        确认规则，进入独立审查阶段
+      </button>
+    </div>
+  </div>
+</div>
+
+<script src="data/phase2_data.js?v=8"></script>
+<script src="js/config.js?v=8"></script>
+<script src="js/storage.js?v=8"></script>
+<script src="js/timer.js?v=2"></script>
+<script src="js/phase2.js?v=41"></script>
+</body>
+</html>
