@@ -89,6 +89,8 @@ function loadCase(idx) {
   if (timer) timer.destroy();
   timer = new ExperimentTimer(CONFIG.phase2.independentTime, null, onTimerExpire);
   timer.start();
+  // Auto-show case background for each new case
+  document.getElementById('casebg-modal').style.display = 'flex';
   Storage.save(CONFIG.storageKeys.currentCase, idx);
 }
 
