@@ -484,11 +484,22 @@ def build_report_display_html(reports: list[dict], case_dir_name: str) -> str:
             icon = "📊" if "K" in rtype.upper() else "📋"
         if not link:
             continue
+        # Translate US report type labels to Chinese
+        display_type = rtype
+        if "10-K" in rtype.upper():
+            display_type = "年度报告"
+        elif "10-Q" in rtype.upper():
+            q = quarter or ""
+            if q and q.startswith("Q"):
+                qn = q[1:]  # "2" from "Q2"
+                display_type = f"第{qn}季度报告"
+            else:
+                display_type = "季度报告"
         parts.append(
             f'<a class="report-card" href="{link}" target="_blank">'
             f'<span class="report-card-icon">{icon}</span>'
             f'<span class="report-card-year">{year}</span>'
-            f'<span class="report-card-type">{rtype}</span>'
+            f'<span class="report-card-type">{display_type}</span>'
             f'</a>'
         )
 
